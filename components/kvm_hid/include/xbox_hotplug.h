@@ -48,8 +48,6 @@ typedef struct {
 static inline void xbox_hotplug_detach(xbox_hotplug_t *s, int64_t now, uint32_t ms)
 {
     s->detached = true;
-    s->wait_neutral = true;
-    memset(s->blocked,255,sizeof(s->blocked));
     s->configured = false;
     s->attach_at = ms ? now + (int64_t)ms * 1000 : 0;
 }
@@ -83,6 +81,16 @@ static inline unsigned xbox_hotplug_tick(xbox_hotplug_t *s, const xbox_hotplug_c
         return HOTPLUG_ATTACH;
     }
     return 0;
+}
+
+/* Remember the last actual input before or during the off-bus interval. This
+ * lets a genuinely new button work even in the first report after USB opens. */
+static inline void xbox_hotplug_block(xbox_hotplug_t *s, const uint8_t report[20])
+{
+    s->blocked[2] = report[2];
+    for (unsigned i = 4; i < 12; i++) s->blocked[i] = report[i];
+    for (unsigned i = 12; i < 20; i += 2) s->blocked[i] = report[i] | report[i+1];
+    s->wait_neutral = true;
 }
 
 /* A continuous Wi-Fi refresh of a pre-unplug hold must never become a

@@ -15,6 +15,7 @@ int main(void)
             xbox_hotplug_filter(&pads[p],held);
             assert(held[11] == 255);
             assert(xbox_hotplug_tick(&pads[p],&cmd,now,false) == HOTPLUG_DETACH);
+            xbox_hotplug_block(&pads[p],held);
             assert(!pads[p].configured);
             assert(!xbox_hotplug_tick(&pads[p],&cmd,now+2999999,false));
             for (unsigned q=0; q<4; q++) {
@@ -28,8 +29,9 @@ int main(void)
             assert(xbox_hotplug_tick(&pads[p],&cmd,now,false) == HOTPLUG_ATTACH);
             assert(!xbox_hotplug_tick(&pads[p],&cmd,++now,false));
             assert(!pads[p].detached && !pads[p].configured);
+            held[4] = 255;
             xbox_hotplug_filter(&pads[p],held);
-            assert(!held[11]);
+            assert(!held[11] && held[4]==255);
             held[11] = held[4] = 255;
             xbox_hotplug_filter(&pads[p],held);
             assert(!held[11] && held[4]==255);

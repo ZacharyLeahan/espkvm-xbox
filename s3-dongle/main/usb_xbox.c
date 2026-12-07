@@ -51,6 +51,7 @@ void usb_xbox_ack(xbox_hotplug_cmd_t *cmd, bool *configured)
 static uint8_t s_port;
 static atomic_bool s_open;
 static int64_t s_deadline;
+static uint8_t s_raw[20] = {0,20};
 static uint8_t s_state[20] = {0,20};
 /* P4 USB DMA cache maintenance requires separate, whole cache-line buffers. */
 CFG_TUSB_MEM_SECTION static uint8_t s_tx[64];
@@ -233,6 +234,12 @@ static void xid_pump(void *unused)
     cmd = s_requested;
     portEXIT_CRITICAL(&s_command_lock);
     unsigned bus = xbox_hotplug_tick(&s_hotplug,&cmd,now,recovery.attach_at != 0);
+    if (bus || s_hotplug.detached) {
+        /* The input lease may keep refreshing the same physical hold. Track
+         * releases even while off bus, without ever submitting these reports. */
+        while (xQueueReceive(s_queue,s_raw,0) == pdTRUE) { }
+        xbox_hotplug_block(&s_hotplug,s_raw);
+    }
     if (bus) {
         recovery = (xbox_usb_recovery_t){0};
         xid_reset(s_port);
@@ -257,6 +264,7 @@ static void xid_pump(void *unused)
     }
     if (!usbd_edpt_claim(s_port,0x81)) return;
     if (xQueueReceive(s_queue,s_state,0) == pdTRUE) {
+        memcpy(s_raw,s_state,sizeof(s_raw));
         xbox_hotplug_filter(&s_hotplug,s_state);
         s_deadline=esp_timer_get_time()+500000;
     }
