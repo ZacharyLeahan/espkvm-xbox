@@ -28,6 +28,26 @@ static QueueHandle_t s_queue;
 static SemaphoreHandle_t s_input_mu;
 static int64_t s_local_until;
 static int64_t s_bluetooth_until;
+static portMUX_TYPE s_command_lock = portMUX_INITIALIZER_UNLOCKED;
+static xbox_hotplug_cmd_t s_requested, s_applied;
+static xbox_hotplug_t s_hotplug;
+static bool s_ack_configured;
+
+void usb_xbox_command(const xbox_hotplug_cmd_t *cmd)
+{
+    portENTER_CRITICAL(&s_command_lock);
+    s_requested = *cmd;
+    portEXIT_CRITICAL(&s_command_lock);
+}
+
+void usb_xbox_ack(xbox_hotplug_cmd_t *cmd, bool *configured)
+{
+    portENTER_CRITICAL(&s_command_lock);
+    *cmd = s_applied;
+    *configured = s_ack_configured;
+    portEXIT_CRITICAL(&s_command_lock);
+}
+
 static uint8_t s_port;
 static atomic_bool s_open;
 static int64_t s_deadline;
@@ -133,6 +153,7 @@ static void xid_reset(uint8_t port)
 {
     s_port = port;
     s_open = false;
+    s_hotplug.configured = false;
     memset(s_state, 0, sizeof(s_state));
     s_state[1] = 20;
     s_deadline = 0;
@@ -153,6 +174,7 @@ static uint16_t xid_open(uint8_t port, tusb_desc_interface_t const *itf, uint16_
     s_open = true;
     if (!usbd_edpt_xfer(port, 0x02, s_out, 32, false)) return 0;
     ESP_LOGI(TAG, "XID interface opened on ESP USB controller %u; physical Xbox port unknown", port);
+    s_hotplug.configured = !s_hotplug.detached;
     return 23;
 }
 
@@ -205,19 +227,39 @@ static void xid_pump(void *unused)
 {
     (void)unused;
     static xbox_usb_recovery_t recovery;
+    int64_t now = esp_timer_get_time();
+    xbox_hotplug_cmd_t cmd;
+    portENTER_CRITICAL(&s_command_lock);
+    cmd = s_requested;
+    portEXIT_CRITICAL(&s_command_lock);
+    unsigned bus = xbox_hotplug_tick(&s_hotplug,&cmd,now,recovery.attach_at != 0);
+    if (bus) {
+        recovery = (xbox_usb_recovery_t){0};
+        xid_reset(s_port);
+        if (bus == HOTPLUG_DETACH) tud_disconnect();
+        else tud_connect();
+    }
+    portENTER_CRITICAL(&s_command_lock);
+    s_applied = cmd;
+    s_ack_configured = s_hotplug.configured && tud_mounted();
+    portEXIT_CRITICAL(&s_command_lock);
+    if (s_hotplug.detached || bus) return;
     unsigned action=xbox_usb_recovery_tick(&recovery,esp_timer_get_time(),
         s_open && tud_mounted(),tud_suspended());
     if(action==XBOX_USB_DETACH) { ESP_LOGW(TAG,"USB not configured; retrying enumeration");tud_disconnect();return; }
     if(action==XBOX_USB_ATTACH) { tud_connect();return; }
     if(recovery.attach_at)return;
     if (!s_open || !tud_mounted() || tud_suspended()) {
-        usb_xbox_release();
+        if (!s_hotplug.wait_neutral) usb_xbox_release();
         memset(s_state,0,20); s_state[1]=20;
         observe_input(s_state);
         return;
     }
     if (!usbd_edpt_claim(s_port,0x81)) return;
-    if (xQueueReceive(s_queue,s_state,0) == pdTRUE) s_deadline=esp_timer_get_time()+500000;
+    if (xQueueReceive(s_queue,s_state,0) == pdTRUE) {
+        xbox_hotplug_filter(&s_hotplug,s_state);
+        s_deadline=esp_timer_get_time()+500000;
+    }
     if (esp_timer_get_time() >= s_deadline) {
         memset(s_state,0,20); s_state[1]=20;
     }

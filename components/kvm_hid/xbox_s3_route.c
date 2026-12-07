@@ -53,6 +53,43 @@ static struct {
 static portMUX_TYPE s_lock=portMUX_INITIALIZER_UNLOCKED;
 
 
+static xbox_hotplug_delivery_t s_control[4];
+static uint32_t s_command_id;
+
+esp_err_t xbox_s3_route_command(unsigned player, unsigned action, uint32_t ms,
+                                xbox_s3_command_status_t *result)
+{
+    if(player >= 4)return ESP_ERR_INVALID_ARG;
+#if CONFIG_KVM_XBOX_DIRECT_PLAYER1
+    usb_xbox_status_t usb;
+    usb_xbox_status(&usb);
+    if(player == 0 && action && usb.connected)return ESP_ERR_INVALID_STATE;
+#endif
+    esp_err_t err = ESP_OK;
+    int64_t now = esp_timer_get_time();
+    portENTER_CRITICAL(&s_lock);
+    xbox_hotplug_delivery_t *c = &s_control[player];
+    if(!s_peers[player].at || now-s_peers[player].at >= 4000000)
+        err = ESP_ERR_TIMEOUT;
+    else if(!c->capable)
+        err = ESP_ERR_NOT_SUPPORTED;
+    else if(!action && (!result->id || result->id != c->cmd.id))
+        err = ESP_ERR_NOT_FOUND;
+    else if(action && !c->accepted && now < c->until)
+        err = ESP_ERR_INVALID_STATE;
+    else if(action) {
+        if(!++s_command_id)++s_command_id;
+        c->cmd = (xbox_hotplug_cmd_t){s_session,s_command_id,action,ms};
+        c->accepted = c->configured = false;
+        c->until = now + 3000000;
+        c->retry_at = now;
+    }
+    if(err == ESP_OK)
+        *result = (xbox_s3_command_status_t){c->cmd.id,c->accepted,c->configured};
+    portEXIT_CRITICAL(&s_lock);
+    return err;
+}
+
 static xbox_controller_status_t s_status[4];
 static void wifi_status(xbox_controller_status_t out[4])
 {
@@ -192,6 +229,7 @@ esp_err_t xbox_s3_route_init(void)
     if(psa_crypto_init()!=PSA_SUCCESS || xbox_s3_key(CONFIG_KVM_XBOX_S3_KEY,&s_key)!=PSA_SUCCESS)
         return ESP_ERR_INVALID_ARG;
     s_session=esp_random();
+    s_command_id=esp_random();
     s_socket=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
     if(s_socket<0)return ESP_FAIL;
     struct sockaddr_in local={.sin_family=AF_INET,.sin_port=htons(XBOX_P4_PORT),.sin_addr.s_addr=htonl(INADDR_ANY)};
@@ -229,6 +267,7 @@ void xbox_s3_route_tick(const uint8_t reports[4][20])
         s_peers[p].session=packet.session; s_peers[p].hello_seq=packet.sequence;
         portENTER_CRITICAL(&s_lock);
         s_peers[p].at=esp_timer_get_time(); s_peers[p].usb=(packet.flags&1)!=0;
+        xbox_hotplug_beacon(&s_control[p],packet.flags,packet.report,reboot);
         xbox_controller_status_t *state=&s_status[p];
         if(reboot) { state->generation++;state->diagnostics=false;state->diagnostic_at=0;
             state->completion_at=0;state->consumed=0;state->submitted=0; }
@@ -270,6 +309,26 @@ void xbox_s3_route_tick(const uint8_t reports[4][20])
          * it. Input expiry is independent; an offline/rebooted receiver cannot
          * replay these states because its boot nonce must match. */
         if(!s_peers[p].at)continue;
+        xbox_hotplug_cmd_t command = {0};
+        portENTER_CRITICAL(&s_lock);
+        if(!s_control[p].accepted && now < s_control[p].until && now >= s_control[p].retry_at
+#if CONFIG_KVM_XBOX_DIRECT_PLAYER1
+           && !(p==0 && direct.connected)
+#endif
+        ) {
+            command = s_control[p].cmd;
+            s_control[p].retry_at = now + 100000;
+        }
+        portEXIT_CRITICAL(&s_lock);
+        if(command.id && output_ready) {
+            xbox_s3_packet_t control = {.kind=XBOX_S3_CONTROL,.session=s_session,
+                .sequence=++s_peers[p].sequence,.receiver=s_peers[p].session};
+            memcpy(control.mac,s_peers[p].mac,6);
+            memcpy(control.report,&command,sizeof(command));
+            if(xbox_s3_sign(s_key,&control))
+                sendto(s_tx_socket,&control,sizeof(control),MSG_DONTWAIT,
+                       (void *)&s_peers[p].address,sizeof(s_peers[p].address));
+        }
         /* Each peer owns its refresh clock and replay sequence. */
         if(now-s_peers[p].sent_at<20000 && !memcmp(s_peers[p].last_report,report,20))continue;
         xbox_s3_packet_t out={.kind=XBOX_S3_STATE,.sequence=++s_peers[p].sequence,

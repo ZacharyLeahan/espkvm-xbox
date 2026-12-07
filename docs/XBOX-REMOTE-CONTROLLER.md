@@ -9,6 +9,73 @@ checked in Xbox Controller Tool on physical controller port 1 (see below).
 The initial touchscreen overlay was confirmed working by the operator.
 Gameplay and the subsequent proportional-stick update still need validation.
 
+## Unplug a Wi-Fi controller from the Xbox
+
+Update the main P4 firmware and each S3 you intend to unplug. The P4 selects
+the paired station MAC for that player. S3 firmware 0.2.3 advertises support
+in signed discovery. P1/P2 on 0.2.2 and P3/P4 on 0.2.1 all need the S3 update.
+Preserve the existing Wi-Fi credentials, shared pairing key and slot assignments
+when building the private images. The web console does not need an update.
+In mixed mode an active direct P1 connection returns a conflict.
+
+With the agent API enabled, use Node 22+ from the repo root. For a protected
+KVM, set `ESPKVM_SESSION` to the existing kvm_session cookie value. Set
+`NODE_EXTRA_CA_CERTS` to the device CA file if needed.
+
+```sh
+node tools/xbox-controller.mjs https://espkvm.local unplug P1 for 3000 ms
+node tools/xbox-controller.mjs https://espkvm.local detach P2
+node tools/xbox-controller.mjs https://espkvm.local attach P2
+node tools/xbox-controller.mjs https://espkvm.local status P1 12345
+```
+
+Use the printed command ID in place of 12345. Detach stays in effect until
+attach, a timed unplug, or a dongle restart. The timer starts when the S3 USB
+task removes its USB pull-up. It runs independently of the P4, Wi-Fi and CLI.
+The S3 clears the queued and current XID reports before reattaching. A control
+held across reconnection can be pressed again after it returns to neutral.
+
+`POST /api/v1/xbox/controller` accepts JSON with numeric `player` (1..4) and
+`action` (`detach`, `attach`, `unplug`, or `status`). Supply an integer
+`ms` (100..60000) only for unplug. Supply the returned `id` only for status.
+
+```json
+{"player":1,"action":"unplug","ms":3000}
+```
+
+HTTP 202 means the P4 queued the request. Poll with
+`{"player":1,"action":"status","id":12345}`. Both result fields start as null.
+`accepted: true` means the paired S3 acknowledged this command. After a timed
+unplug, `xboxConfigured: true` requires the S3 XID driver to open again and
+TinyUSB to report configured. While detached this field is false. Attach on
+an already configured port is idempotent. The CLI polls for acknowledgment
+and, for attach/unplug, configuration. A timeout leaves the outcome unknown.
+A status query never sends another command. Only the latest ID per slot is kept.
+
+The P4 returns 400 for invalid fields, 404 for an unknown or superseded ID,
+409 for a busy slot or active direct P1, 501 for a legacy dongle or non-S3
+build, and 503 for missing/stale signed discovery. A stale or missing
+acknowledgment cannot establish what the title displayed.
+
+### Physical acceptance run after deployment approval
+
+Launch the Xbox XKD1 diagnostic title and open a live stream. Save the CLI
+output and advancing XKD1 panels (frames, presence, held mask and input
+counters) for each step.
+
+1. Start with P1-P4 present. Run three 3000 ms cycles on each slot. During
+   each window record the selected slot OFF and back ON. Press A on a second
+   slot during the gap and check that its press and release counters advance.
+2. Hold RT on P1 until the app shows `held=8000`. Keep refreshing the same
+   input through a timed unplug. Close the command client after acceptance.
+   Observe P1 OFF, then ON with RT clear. Press and release A and check the
+   P1 counters. Release and press RT again and verify a new RT transition.
+3. Detach P2-P4, checking the remaining input after each removal. Detach P1
+   and keep the title running with all four OFF for at least 15 seconds.
+   Attach P1, verify a fresh A press, then attach P2-P4 and check each slot.
+   Restore all four before ending the run.
+
+
 ## Physical-console validation (2026-10-11)
 
 ### Experimental Series-controller Bluetooth bridge

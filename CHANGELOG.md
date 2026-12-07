@@ -8,6 +8,7 @@ bumps the patch).
 ## [Unreleased]
 
 - Show HDMI input Hz, actual SD recording FPS, longest saved-frame gap and audio loss in the console. Use direct H.264 input on the rev 3 Xbox RGB capture profile.
+- Add per-player USB detach, attach and timed unplug for Wi-Fi Xbox controllers. Requires updated P4 firmware and S3 dongle firmware 0.2.3.
 
 - Keep P1 DIRECT USB alongside Wi-Fi P2-P4 with opt-in mixed routing. Show all
   four player status tiles and ESP LAN IPs in a compact LCD header. Open

@@ -11,6 +11,7 @@
 #include "usb_xbox.h"
 #if CONFIG_KVM_XBOX_S3_PLAYER1
 #include "xbox_controller_status.h"
+#include "xbox_s3_route.h"
 #endif
 #endif
 
@@ -2216,6 +2217,57 @@ static esp_err_t api_hid_reattach_post(httpd_req_t *req)
     }
     usb_hid_reattach();
     return send_ok(req);
+}
+
+static esp_err_t api_xbox_controller_post(httpd_req_t *req)
+{
+    esp_err_t gate;
+    if (!agent_allowed(req, &gate)) return gate;
+#if CONFIG_KVM_XBOX_S3_PLAYER1
+    cJSON *body = read_json_body(req);
+    const cJSON *slot = cJSON_GetObjectItem(body,"player");
+    const cJSON *op = cJSON_GetObjectItem(body,"action");
+    const cJSON *ms = cJSON_GetObjectItem(body,"ms");
+    const cJSON *id = cJSON_GetObjectItem(body,"id");
+    const char *name = cJSON_GetStringValue(op);
+    unsigned action = 0;
+    bool valid = name && cJSON_IsNumber(slot) && slot->valueint >= 1 &&
+                 slot->valueint <= 4 && slot->valueint == slot->valuedouble;
+    if(name && !strcmp(name,"unplug")) action = HOTPLUG_UNPLUG;
+    else if(name && !strcmp(name,"detach")) action = HOTPLUG_DETACH;
+    else if(name && !strcmp(name,"attach")) action = HOTPLUG_ATTACH;
+    else if(!name || strcmp(name,"status")) valid = false;
+    if(action == HOTPLUG_UNPLUG)
+        valid &= cJSON_IsNumber(ms) && ms->valueint >= 100 && ms->valueint <= 60000 &&
+                 ms->valueint == ms->valuedouble;
+    else valid &= !ms;
+    xbox_s3_command_status_t status = {0};
+    if(!action) {
+        valid &= cJSON_IsNumber(id) && id->valuedouble >= 1 && id->valuedouble <= UINT32_MAX;
+        if(valid) {
+            status.id = (uint32_t)id->valuedouble;
+            valid = status.id == id->valuedouble;
+        }
+    } else valid &= !id;
+    esp_err_t err = valid ? xbox_s3_route_command(slot->valueint-1,action,
+                                                   ms ? ms->valueint : 0,&status) : ESP_ERR_INVALID_ARG;
+    cJSON_Delete(body);
+    if(err == ESP_ERR_INVALID_ARG)return send_json_error(req,"400 Bad Request","invalid player, action, ms or id");
+    if(err == ESP_ERR_TIMEOUT)return send_json_error(req,"503 Service Unavailable","no fresh signed dongle beacon");
+    if(err == ESP_ERR_NOT_SUPPORTED)return send_json_error(req,"501 Not Implemented","unsupported dongle firmware; requires S3 0.2.3");
+    if(err == ESP_ERR_INVALID_STATE)return send_json_error(req,"409 Conflict","direct P1 active or command awaiting acknowledgment");
+    if(err == ESP_ERR_NOT_FOUND)return send_json_error(req,"404 Not Found","unknown or superseded command");
+    char json[128];
+    snprintf(json,sizeof(json),"{\"id\":%" PRIu32 ",\"accepted\":%s,\"xboxConfigured\":%s}",
+             status.id,status.accepted ? "true" : "null",
+             !status.accepted ? "null" : status.configured ? "true" : "false");
+    if(action) httpd_resp_set_status(req,"202 Accepted");
+    httpd_resp_set_type(req,"application/json");
+    httpd_resp_set_hdr(req,"Cache-Control","no-store");
+    return httpd_resp_sendstr(req,json);
+#else
+    return send_json_error(req,"501 Not Implemented","requires Wi-Fi Xbox S3 routing");
+#endif
 }
 
 static esp_err_t api_hid_move_post(httpd_req_t *req)
@@ -5132,6 +5184,7 @@ httpd_handle_t http_server_start(void)
         /* Agent / CUA surface: a still frame and HID primitives over plain REST. */
         {.uri = "/api/v1/video/frame.jpg", .method = HTTP_GET, .handler = api_video_frame_get},
         {.uri = "/api/v1/screen/text", .method = HTTP_GET, .handler = api_screen_text_get},
+        {.uri = "/api/v1/xbox/controller", .method = HTTP_POST, .handler = api_xbox_controller_post},
         {.uri = "/api/v1/hid/move", .method = HTTP_POST, .handler = api_hid_move_post},
         {.uri = "/api/v1/hid/click", .method = HTTP_POST, .handler = api_hid_click_post},
         {.uri = "/api/v1/hid/key", .method = HTTP_POST, .handler = api_hid_key_post},

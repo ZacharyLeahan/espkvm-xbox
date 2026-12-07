@@ -67,6 +67,11 @@ static void receiver(void *unused)
         esp_netif_ip_info_t ip={0};esp_netif_get_ip_info(s_station,&ip);
         if(ip.ip.addr && now-hello_at>=1000000) {
             xbox_s3_packet_t hello={.kind=XBOX_S3_HELLO,.flags=tud_mounted()&&!tud_suspended(),.sequence=++hello_seq,.session=s_session};
+            xbox_hotplug_cmd_t ack;
+            bool configured;
+            usb_xbox_ack(&ack,&configured);
+            memcpy(hello.report,&ack,sizeof(ack));
+            hello.flags |= HOTPLUG_CAPABLE | (configured ? HOTPLUG_CONFIGURED : 0);
             memcpy(hello.mac,s_mac,6);
             struct sockaddr_in dest={.sin_family=AF_INET,.sin_port=htons(XBOX_P4_PORT),.sin_addr.s_addr=ip.ip.addr|~ip.netmask.addr};
             if(xbox_s3_sign(s_key,&hello))sendto(fd,&hello,sizeof(hello),MSG_DONTWAIT,(void *)&dest,sizeof(dest));
@@ -78,13 +83,22 @@ static void receiver(void *unused)
             if(n<0)break;
             if(n!=sizeof(xbox_s3_packet_t))continue;
             xbox_s3_packet_t p;memcpy(&p,buffer,sizeof(p));
-            if(p.kind!=XBOX_S3_STATE || p.receiver!=s_session || memcmp(p.mac,s_mac,6) ||
-               p.report[0]!=0 || p.report[1]!=20 || p.report[3]!=0 || !xbox_s3_verify(s_key,&p))continue;
+            if((p.kind!=XBOX_S3_STATE && p.kind!=XBOX_S3_CONTROL) || p.receiver!=s_session || memcmp(p.mac,s_mac,6) ||
+               !xbox_s3_verify(s_key,&p))continue;
+            xbox_hotplug_cmd_t cmd;
+            memcpy(&cmd,p.report,sizeof(cmd));
+            if(p.kind==XBOX_S3_CONTROL) {
+                if(cmd.sender!=p.session || !xbox_hotplug_valid(&cmd))continue;
+            } else if(p.report[0]!=0 || p.report[1]!=20 || p.report[3]!=0)continue;
             if(have_peer && p.session==peer_session && !xbox_s3_newer(p.sequence,last_seq))continue;
             /* A restarted sender can claim control only after the old sender's
              * lease expires. Within a session duplicates never extend a hold. */
             if(have_peer && p.session!=peer_session && now-last_at<500000)continue;
             have_peer=true;peer_session=p.session;last_seq=p.sequence;last_at=now;
+            if(p.kind==XBOX_S3_CONTROL) {
+                usb_xbox_command(&cmd);
+                continue;
+            }
             usb_xbox_bluetooth(p.report);
             portENTER_CRITICAL(&s_lock);
             s_last_input=now; s_reports++;

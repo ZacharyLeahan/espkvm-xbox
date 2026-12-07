@@ -10,6 +10,8 @@
 #define XBOX_P4_PORT 3335
 #define XBOX_S3_HELLO 1
 #define XBOX_S3_STATE 2
+#define XBOX_S3_CONTROL 3
+#include "xbox_hotplug.h"
 /* Both ESP targets are little endian. Authenticate the entire fixed wire image,
  * including the receiver's boot nonce so old-boot input cannot be replayed. */
 typedef struct {

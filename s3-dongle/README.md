@@ -38,6 +38,8 @@ subsequent attempts to 20/40/60 seconds. Configured and suspended hosts are not
 reset. Wi-Fi discovery/input continues independently. Install this firmware over
 USB; 0.2.1 has no network firmware-update or USB-reset endpoint.
 
+Firmware 0.2.3 adds [remote USB detach, attach and timed unplug](../docs/XBOX-REMOTE-CONTROLLER.md#unplug-a-wi-fi-controller-from-the-xbox) with a dongle-local timer.
+
 ## Configure, build, flash
 
 Copy the root `.env.example` to ignored `.env` and enter the home Wi-Fi network.
