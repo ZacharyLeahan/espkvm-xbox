@@ -26,6 +26,13 @@ int main(void)
     assert(xbox_controller_age(now-1234000,now)==1234);
     s.beacon_at=now;s.usb=false;s.diagnostic_at=now;s.diagnostic_usb=true;
     assert(xbox_controller_connection(&s,now)==1); /* Signed USB state wins while fresh. */
+    s.virtually_unplugged=true;s.usb=true;
+    assert(xbox_controller_connection(&s,now)==1);
+    assert(xbox_controller_connection(&s,now+4000000)==3);
+    s.virtually_unplugged=false;s.reattaching=true;
+    assert(xbox_controller_connection(&s,now)==1);
+    s.reattaching=false;
+    assert(xbox_controller_connection(&s,now)==2);
     uint32_t submitted,consumed;bool usb;
     const char *body="USB host: configured | suspended: no\nXID open: yes | USB submitted: 123 | host consumed: 122 | held: -";
     assert(xbox_controller_sample(body,&submitted,&consumed,&usb));

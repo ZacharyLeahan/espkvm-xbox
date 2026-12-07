@@ -3170,7 +3170,10 @@ static void ws_send_controllers_to(int fd)
         cJSON_AddNumberToObject(item,"player",p+1);
         cJSON_AddBoolToObject(item,"configured",s->configured);
         cJSON_AddBoolToObject(item,"seen",s->seen);
-        cJSON_AddNumberToObject(item,"connection",xbox_controller_connection(s,now));
+        unsigned connection=xbox_controller_connection(s,now);
+        cJSON_AddNumberToObject(item,"connection",connection);
+        if(connection==1 && (s->virtually_unplugged || s->reattaching))
+            cJSON_AddStringToObject(item,"virtualUsb",s->virtually_unplugged?"unplugged":"reattaching");
         cJSON_AddStringToObject(item,"ip",s->ip);
         cJSON_AddStringToObject(item,"held",s->held);
         cJSON_AddStringToObject(item,"transport",s->direct_usb?"direct":"wifi");

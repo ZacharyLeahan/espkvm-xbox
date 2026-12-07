@@ -12,6 +12,7 @@ typedef struct {
     uint32_t sent,send_errors,submitted,consumed;
     int64_t beacon_at,diagnostic_at,completion_at,activity_at;
     uint32_t generation;
+    bool virtually_unplugged, reattaching;
 } xbox_controller_status_t;
 /* A consistent cached snapshot; never performs network I/O. */
 void xbox_s3_route_status(xbox_controller_status_t out[4]);
@@ -26,6 +27,7 @@ static inline unsigned xbox_controller_connection(const xbox_controller_status_t
     if(!s->configured || !s->seen)return 0;
     bool beacon=s->beacon_at && now-s->beacon_at<4000000;
     bool diagnostics=s->diagnostic_at && now-s->diagnostic_at<4000000;
+    if(s->virtually_unplugged || s->reattaching)return beacon ? 1 : 3;
     if(!beacon && !diagnostics)return 3;
     return (beacon?s->usb:s->diagnostic_usb)?2:1;
 }

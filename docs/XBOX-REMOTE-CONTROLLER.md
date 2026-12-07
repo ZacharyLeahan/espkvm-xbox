@@ -57,6 +57,13 @@ The P4 returns 400 for invalid fields, 404 for an unknown or superseded ID,
 build, and 503 for missing/stale signed discovery. A stale or missing
 acknowledgment cannot establish what the title displayed.
 
+The web player strip, video overlay and LCD distinguish a virtual unplug from
+a missing receiver. **Virtually unplugged** means the paired receiver reports
+that it disconnected its USB device in software. **Reconnecting to Xbox**
+means it has reattached and is waiting for USB configuration. The compact LCD
+uses **UNPLUGGED** and **REATTACH**; tap the tile for details. These labels use
+fresh signed receiver telemetry and do not measure physical cable insertion.
+
 ### Physical acceptance run after deployment approval
 
 Launch the Xbox XKD1 diagnostic title and open a live stream. Save the CLI

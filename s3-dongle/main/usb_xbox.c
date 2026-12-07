@@ -31,7 +31,7 @@ static int64_t s_bluetooth_until;
 static portMUX_TYPE s_command_lock = portMUX_INITIALIZER_UNLOCKED;
 static xbox_hotplug_cmd_t s_requested, s_applied;
 static xbox_hotplug_t s_hotplug;
-static bool s_ack_configured;
+static uint8_t s_ack_flags;
 
 void usb_xbox_command(const xbox_hotplug_cmd_t *cmd)
 {
@@ -40,12 +40,13 @@ void usb_xbox_command(const xbox_hotplug_cmd_t *cmd)
     portEXIT_CRITICAL(&s_command_lock);
 }
 
-void usb_xbox_ack(xbox_hotplug_cmd_t *cmd, bool *configured)
+uint8_t usb_xbox_ack(xbox_hotplug_cmd_t *cmd)
 {
     portENTER_CRITICAL(&s_command_lock);
     *cmd = s_applied;
-    *configured = s_ack_configured;
+    uint8_t flags = s_ack_flags;
     portEXIT_CRITICAL(&s_command_lock);
+    return flags;
 }
 
 static uint8_t s_port;
@@ -228,6 +229,7 @@ static void xid_pump(void *unused)
 {
     (void)unused;
     static xbox_usb_recovery_t recovery;
+    static bool reattaching;
     int64_t now = esp_timer_get_time();
     xbox_hotplug_cmd_t cmd;
     portENTER_CRITICAL(&s_command_lock);
@@ -241,6 +243,7 @@ static void xid_pump(void *unused)
         xbox_hotplug_block(&s_hotplug,s_raw);
     }
     if (bus) {
+        reattaching = bus == HOTPLUG_ATTACH;
         recovery = (xbox_usb_recovery_t){0};
         xid_reset(s_port);
         if (bus == HOTPLUG_DETACH) tud_disconnect();
@@ -248,7 +251,10 @@ static void xid_pump(void *unused)
     }
     portENTER_CRITICAL(&s_command_lock);
     s_applied = cmd;
-    s_ack_configured = s_hotplug.configured && tud_mounted();
+    bool configured = s_hotplug.configured && tud_mounted();
+    if (configured) reattaching = false;
+    s_ack_flags = s_hotplug.detached ? HOTPLUG_OFF_BUS : reattaching ? HOTPLUG_REATTACHING :
+                  configured ? HOTPLUG_CONFIGURED : 0;
     portEXIT_CRITICAL(&s_command_lock);
     if (s_hotplug.detached || bus) return;
     unsigned action=xbox_usb_recovery_tick(&recovery,esp_timer_get_time(),

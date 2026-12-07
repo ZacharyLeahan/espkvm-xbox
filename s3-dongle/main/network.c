@@ -62,16 +62,18 @@ static void receiver(void *unused)
     uint32_t hello_seq=0,peer_session=0,last_seq=0;
     int64_t hello_at=0,last_at=0;
     bool have_peer=false;
+    uint8_t last_flags=0;
     for(;;) {
         int64_t now=esp_timer_get_time();
         esp_netif_ip_info_t ip={0};esp_netif_get_ip_info(s_station,&ip);
-        if(ip.ip.addr && now-hello_at>=1000000) {
-            xbox_s3_packet_t hello={.kind=XBOX_S3_HELLO,.flags=tud_mounted()&&!tud_suspended(),.sequence=++hello_seq,.session=s_session};
-            xbox_hotplug_cmd_t ack;
-            bool configured;
-            usb_xbox_ack(&ack,&configured);
+        xbox_hotplug_cmd_t ack;
+        uint8_t flags = usb_xbox_ack(&ack) | HOTPLUG_CAPABLE;
+        if (!(flags & (HOTPLUG_OFF_BUS | HOTPLUG_REATTACHING)) && tud_mounted() && !tud_suspended())
+            flags |= 1;
+        if(ip.ip.addr && (flags != last_flags || now-hello_at>=1000000)) {
+            xbox_s3_packet_t hello={.kind=XBOX_S3_HELLO,.flags=flags,.sequence=++hello_seq,.session=s_session};
             memcpy(hello.report,&ack,sizeof(ack));
-            hello.flags |= HOTPLUG_CAPABLE | (configured ? HOTPLUG_CONFIGURED : 0);
+            last_flags=flags;
             memcpy(hello.mac,s_mac,6);
             struct sockaddr_in dest={.sin_family=AF_INET,.sin_port=htons(XBOX_P4_PORT),.sin_addr.s_addr=ip.ip.addr|~ip.netmask.addr};
             if(xbox_s3_sign(s_key,&hello))sendto(fd,&hello,sizeof(hello),MSG_DONTWAIT,(void *)&dest,sizeof(dest));

@@ -5,7 +5,7 @@
 #include <string.h>
 
 enum { HOTPLUG_DETACH = 1, HOTPLUG_ATTACH, HOTPLUG_UNPLUG };
-enum { HOTPLUG_CAPABLE = 2, HOTPLUG_CONFIGURED = 4 };
+enum { HOTPLUG_CAPABLE = 2, HOTPLUG_CONFIGURED = 4, HOTPLUG_OFF_BUS = 8, HOTPLUG_REATTACHING = 16 };
 typedef struct {
     uint32_t sender, id, action, ms;
 } xbox_hotplug_cmd_t;

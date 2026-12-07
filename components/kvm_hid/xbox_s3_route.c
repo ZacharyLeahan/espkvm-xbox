@@ -91,6 +91,7 @@ esp_err_t xbox_s3_route_command(unsigned player, unsigned action, uint32_t ms,
 }
 
 static xbox_controller_status_t s_status[4];
+static bool peer_alive(unsigned player);
 static void wifi_status(xbox_controller_status_t out[4])
 {
     portENTER_CRITICAL(&s_lock);
@@ -102,6 +103,7 @@ void xbox_s3_route_status(xbox_controller_status_t out[4])
     wifi_status(out);
 #if CONFIG_KVM_XBOX_DIRECT_PLAYER1
     usb_xbox_status_t usb;usb_xbox_status(&usb);
+    if(!usb.connected && (out[0].virtually_unplugged || out[0].reattaching) && peer_alive(0))return;
     if(!xbox_controller_use_direct(usb.connected,usb.bus_alive,
         xbox_controller_connection(&out[0],esp_timer_get_time())==2))return;
     xbox_controller_status_t *p1=&out[0];
@@ -271,6 +273,8 @@ void xbox_s3_route_tick(const uint8_t reports[4][20])
         xbox_controller_status_t *state=&s_status[p];
         if(reboot) { state->generation++;state->diagnostics=false;state->diagnostic_at=0;
             state->completion_at=0;state->consumed=0;state->submitted=0; }
+        state->virtually_unplugged=(packet.flags & HOTPLUG_OFF_BUS)!=0;
+        state->reattaching=(packet.flags & HOTPLUG_REATTACHING)!=0;
         state->seen=true;state->usb=s_peers[p].usb;state->beacon_at=s_peers[p].at;
         inet_ntoa_r(from.sin_addr,state->ip,sizeof(state->ip));
         portEXIT_CRITICAL(&s_lock);

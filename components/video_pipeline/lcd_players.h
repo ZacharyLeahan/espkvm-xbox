@@ -29,7 +29,9 @@ static inline void lcd_players_draw(uint8_t *fb,const capture_lcd_players_t *s,i
             (s->direct_usb && p==0)?"DIRECT":"WIFI");
         lcd_pad_text(fb,x+((s->direct_usb && p==0)?4:10),27,text);
         snprintf(text,sizeof(text),"USB %s",state==2?"ON":state==1?"WAIT":state==3?"OLD":(s->direct_usb && p==0)?"OFF":"?");
-        lcd_pad_text(fb,x+10,46,text);
+        if(s->virtually_unplugged[p])lcd_pad_text(fb,x+1,46,"UNPLUGGED");
+        else if(s->reattaching[p])lcd_pad_text(fb,x+7,46,"REATTACH");
+        else lcd_pad_text(fb,x+10,46,text);
     }
     if(selected<0 || selected>3)return;
     unsigned p=(unsigned)selected;
@@ -38,6 +40,7 @@ static inline void lcd_players_draw(uint8_t *fb,const capture_lcd_players_t *s,i
     lcd_pad_rect(fb,32,94,576,146,18);
     snprintf(line,sizeof(line),direct?"P%u DIRECT USB - TAP TO CLOSE":"P%u WI-FI - TAP TO CLOSE",p+1);lcd_pad_text(fb,44,104,line);
     snprintf(line,sizeof(line),"%s  %s",direct?"DEVICE USB":s->ip[p][0]?s->ip[p]:"NOT DISCOVERED",
+        s->virtually_unplugged[p]?"VIRTUALLY UNPLUGGED":s->reattaching[p]?"WAITING FOR XBOX":
         s->connection[p]==2?"USB CONNECTED":s->connection[p]==1?"USB WAITING":s->connection[p]==3?"STATUS STALE":"NOT SEEN");
     lcd_pad_text(fb,44,124,line);
     char beacon[16],sample[16];
@@ -46,10 +49,11 @@ static inline void lcd_players_draw(uint8_t *fb,const capture_lcd_players_t *s,i
     if(direct)snprintf(line,sizeof(line),"XBOX > ADAPTER > USB-C > ESP");
     else snprintf(line,sizeof(line),"WIFI AGE %s USB AGE %s",beacon,sample);
     lcd_pad_text(fb,44,144,line);
-    snprintf(line,sizeof(line),"HELD %.40s",s->held[p]);lcd_pad_text(fb,44,164,line);
+    snprintf(line,sizeof(line),direct?"HELD %.40s":"INPUT SENT %.40s",s->held[p]);lcd_pad_text(fb,44,164,line);
     if(s->diagnostics[p])snprintf(line,sizeof(line),"SENT %lu  XBOX %lu",(unsigned long)s->submitted[p],(unsigned long)s->consumed[p]);
     else snprintf(line,sizeof(line),"USB COUNTERS NOT OBSERVED");
     lcd_pad_text(fb,44,184,line);
-    lcd_pad_text(fb,44,204,s->consuming[p]?"XBOX REPORT COUNT ADVANCING":"NO RECENT USB COMPLETIONS");
+    lcd_pad_text(fb,44,204,s->virtually_unplugged[p]?"USB INPUT PAUSED":
+        s->reattaching[p]?"WAITING FOR USB CONFIGURATION":s->consuming[p]?"XBOX REPORT COUNT ADVANCING":"NO RECENT USB COMPLETIONS");
     lcd_pad_text(fb,44,224,direct?"P1 FIXED DEVICE USB CONNECTION":"PAIRED WI-FI PLAYER ROUTE");
 }

@@ -34,7 +34,7 @@ const char *capture_lcd_bt_status(void);
 typedef struct {
     bool enabled;
     bool direct_usb, wifi_enabled;
-    bool paired[4];
+    bool paired[4], virtually_unplugged[4], reattaching[4];
     unsigned connection[4];
     bool active[4],stale_beacon[4],consuming[4];
     char ip[4][16],held[4][48];

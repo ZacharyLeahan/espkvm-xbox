@@ -23,7 +23,16 @@ int main(int argc,char **argv)
     }
     assert(changed); /* Source label switches; P2-P4 stay intact. */
     s.direct_usb=false;memset(memory+16,0,bytes);lcd_players_draw(memory+16,&s,-1);
-    assert(!memcmp(wifi,memory+16,bytes));free(wifi);
+    assert(!memcmp(wifi,memory+16,bytes));
+    s.virtually_unplugged[1]=true;
+    lcd_players_draw(memory+16,&s,-1);
+    assert(memcmp(wifi,memory+16,bytes));
+    memcpy(wifi,memory+16,bytes);
+    s.virtually_unplugged[1]=false;s.reattaching[1]=true;
+    lcd_players_draw(memory+16,&s,-1);
+    assert(memcmp(wifi,memory+16,bytes));
+    s.reattaching[1]=false;
+    free(wifi);
     memset(memory+16,0,bytes);lcd_players_draw(memory+16,&s,0);
     for(unsigned i=0;i<16;i++){assert(memory[i]==0xa5);assert(memory[16+bytes+i]==0xa5);}
     s.direct_usb=true;

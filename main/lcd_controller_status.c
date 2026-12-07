@@ -16,7 +16,10 @@ static void get_players(capture_lcd_players_t *out)
         if(p==0)out->direct_usb=s->direct_usb;
         out->paired[p]=s->configured;
         out->connection[p]=xbox_controller_connection(s,now);
-        out->active[p]=s->activity_at && now-s->activity_at<1000000;
+        out->virtually_unplugged[p]=out->connection[p]==1 && s->virtually_unplugged;
+        out->reattaching[p]=out->connection[p]==1 && s->reattaching;
+        out->active[p]=!out->virtually_unplugged[p] && !out->reattaching[p] &&
+                       s->activity_at && now-s->activity_at<1000000;
         out->stale_beacon[p]=s->seen && now-s->beacon_at>=4000000;
         out->consuming[p]=s->completion_at && now-s->completion_at<4000000;
         out->beacon_age[p]=xbox_controller_age(s->beacon_at,now);
