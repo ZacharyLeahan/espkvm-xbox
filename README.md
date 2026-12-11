@@ -4,7 +4,9 @@
 This [ESP-KVM](https://github.com/espkvm/espkvm) fork turns an ESP32-P4 into a
 hardware testing interface: an agent can control the console, see its HDMI
 output, hear captured HDMI audio, take screenshots, and save video/audio
-recordings to guide its next code change.
+recordings to guide its next code change. With four paired ESP32-S3 dongles,
+an agent can also [unplug and reconnect individual controllers](#four-player-controller-recovery-tests)
+on the Xbox while every cable stays in place.
 
 ## Why an agentic loop matters
 
@@ -41,7 +43,8 @@ acknowledgments from OXOS's
 [controller test](https://github.com/kooscode/oxos/tree/bfec2af8a33528c835cc9dada484142ecaf58f21/tests/controller-test-title).
 It adds a machine-readable visual panel so the runner can check progress and
 input delivery through existing ESP-KVM screenshots, without OCR or a debug BIOS.
-The title builds locally; physical-console validation remains pending.
+The title's controller presence and input counters were verified on the physical
+Xbox in the four-player recovery tests below.
 OXOS's Modxo power control, serial boot checks and kernel netboot are not included.
 
 ## What it can do
@@ -66,6 +69,32 @@ and browser playback was verified. Wi-Fi captures still lose audio: a recent
 30-second test delivered only 25 seconds of samples. Use Ethernet on both the
 KVM and viewing computer for reliable audio on the tested rig. The wireless
 cause remains unresolved; see [hardware test results](docs/C790-TRANSPORT-2026-10-25.md).
+
+## Four-player controller recovery tests
+
+Each paired Wi-Fi dongle owns one Xbox USB connection. A virtual unplug
+disconnects that controller from the USB bus. On reconnect the Xbox enumerates
+it again, while the other three ports can keep sending input. For example,
+unplug P2 and P4 during a match, reconnect P4 first, and check whether the game
+still waits for P2. Then verify that each pad controls its original character,
+the scores survive, and a button held before disconnect stays released.
+
+From the repo root, this gives P2 a three-second absence:
+
+```sh
+node tools/xbox-controller.mjs https://espkvm.local unplug P2 for 3000 ms
+```
+
+The dongle times its own return even if the command client exits. Use
+`detach P2` and `attach P2` in place of `unplug P2 for 3000 ms` to choose
+the reconnect order. The CLI reports dongle acceptance and Xbox USB
+configuration separately. Observe the game itself to verify its recovery.
+
+On the physical Xbox, the diagnostic app showed removal and return across
+three timed cycles on each of P1-P4. A held RT cleared, fresh input worked
+after reconnect, and the last remaining controller returned on its timer after
+the command client exited. The tested rig used S3 firmware 0.2.4 on all four
+ports. See [firmware requirements, API and status indicators](docs/XBOX-REMOTE-CONTROLLER.md#unplug-a-wi-fi-controller-from-the-xbox).
 
 ## Hardware
 
