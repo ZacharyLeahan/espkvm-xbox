@@ -13,7 +13,9 @@ Gameplay and the subsequent proportional-stick update still need validation.
 
 Update the main P4 firmware and each S3 you intend to unplug. The P4 selects
 the paired station MAC for that player. S3 firmware 0.2.3 advertises support
-in signed discovery. P1/P2 on 0.2.2 and P3/P4 on 0.2.1 all need the S3 update.
+in signed discovery. Dongles on 0.2.1 or 0.2.2 need a USB installation.
+Use the [OTA-enabled S3 build](../s3-dongle/README.md#wi-fi-firmware-updates)
+to install hotplug support and enable future updates over Wi-Fi.
 Preserve the existing Wi-Fi credentials, shared pairing key and slot assignments
 when building the private images. The web console does not need an update.
 In mixed mode an active direct P1 connection returns a conflict.

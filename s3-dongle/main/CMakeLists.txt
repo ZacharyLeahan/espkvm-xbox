@@ -1,3 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
-idf_component_register(SRCS "main.c" "network.c" "usb_xbox.c" INCLUDE_DIRS "." "../../components/kvm_hid/s3_protocol" "../../components/kvm_hid/include" REQUIRES esp_app_format esp_tinyusb esp_driver_gpio esp_timer esp_wifi nvs_flash esp_http_server esp_netif mbedtls)
+set(ota_sources "")
+if(S3_OTA_IDENTITY_DIR)
+    set(ota_sources ota.c)
+endif()
+idf_component_register(SRCS "main.c" "network.c" "usb_xbox.c" ${ota_sources} INCLUDE_DIRS "." "../../components/kvm_hid/s3_protocol" "../../components/kvm_hid/include" REQUIRES esp_app_format esp_tinyusb esp_driver_gpio esp_timer esp_wifi nvs_flash esp_http_server esp_netif mbedtls esp_https_server app_update)
 target_compile_definitions(${COMPONENT_LIB} PRIVATE CONFIG_KVM_USB_XBOX=1)
+
+if(S3_OTA_IDENTITY_DIR AND NOT CMAKE_BUILD_EARLY_EXPANSION)
+    if(NOT CONFIG_PARTITION_TABLE_CUSTOM OR NOT CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE OR NOT CONFIG_ESP_HTTPS_SERVER_ENABLE)
+        message(FATAL_ERROR "Use sdkconfig.ota.defaults for the S3 OTA build")
+    endif()
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE S3_OTA_ENABLED=1)
+    foreach(pem ca.pem server.pem server-key.pem)
+        target_add_binary_data(${COMPONENT_LIB} "${S3_OTA_IDENTITY_DIR}/${pem}" TEXT)
+    endforeach()
+endif()

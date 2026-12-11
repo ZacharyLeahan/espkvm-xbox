@@ -11,6 +11,10 @@
 #include "usb_xbox.h"
 #include "tusb.h"
 #include "network.h"
+#ifdef S3_OTA_ENABLED
+#include "ota.h"
+#include "esp_ota_ops.h"
+#endif
 
 /* Keep the tested access point as a recovery and network-status page. */
 static const char page[] =
@@ -34,6 +38,11 @@ static esp_err_t status_get(httpd_req_t *r)
     usb_xbox_history(held,lines,timing);
     s3_network_status(network,sizeof(network));
     snprintf(s,sizeof(s),"Firmware %s | USB host: %s | suspended: %s\n%s\nXID open: %s | USB submitted: %lu | host consumed: %lu | held: %s",esp_app_get_description()->version,tud_mounted()?"configured":"not configured",tud_suspended()?"yes":"no",network,opened?"yes":"no",(unsigned long)submitted,(unsigned long)consumed,held);
+#ifdef S3_OTA_ENABLED
+    size_t used=strlen(s);
+    snprintf(s+used,sizeof(s)-used,"\nWi-Fi updates: enabled | running slot: %s",
+             esp_ota_get_running_partition()->label);
+#endif
     return httpd_resp_send(r,s,HTTPD_RESP_USE_STRLEN);
 }
 static esp_err_t report_post(httpd_req_t *r)
@@ -58,6 +67,9 @@ static esp_err_t report_post(httpd_req_t *r)
 }
 void app_main(void)
 {
+#ifdef S3_OTA_ENABLED
+    s3_ota_arm_rollback();
+#endif
     /* Never erase provisioning or factory data as an automatic recovery. */
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
@@ -84,5 +96,8 @@ void app_main(void)
         {.uri="/report",.method=HTTP_POST,.handler=report_post},
     };
     for(unsigned i=0;i<sizeof(routes)/sizeof(routes[0]);i++) ESP_ERROR_CHECK(httpd_register_uri_handler(server,&routes[i]));
+#ifdef S3_OTA_ENABLED
+    ESP_ERROR_CHECK(s3_ota_start());
+#endif
     printf("READY: %s http://192.168.4.1 firmware %s\n",wifi.ap.ssid,esp_app_get_description()->version);
 }

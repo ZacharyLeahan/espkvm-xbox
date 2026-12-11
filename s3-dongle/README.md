@@ -40,6 +40,61 @@ USB; 0.2.1 has no network firmware-update or USB-reset endpoint.
 
 Firmware 0.2.3 adds [remote USB detach, attach and timed unplug](../docs/XBOX-REMOTE-CONTROLLER.md#unplug-a-wi-fi-controller-from-the-xbox) with a dongle-local timer.
 
+## Wi-Fi firmware updates
+
+An OTA-enabled dongle remains in its Xbox port for future firmware updates.
+The selected controller disappears briefly during reboot. Other dongles and
+the main P4 run independently. Old S3 firmware needs a one-time USB migration.
+
+Use the ESP-IDF Python environment. Create a private TLS identity once per rig
+and keep the directory across builds. The client key stays on the operator PC.
+The dongles receive the CA and server certificate/key. Firmware images contain
+the rig's credentials and belong in private storage.
+
+```sh
+# From s3-dongle/. Choose an absolute private path outside the repository.
+python tools/ota.py --identity "$RIG_IDENTITY" init
+idf.py -B build.ota -D "SDKCONFIG=$PWD/build.ota/sdkconfig" \
+  -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.ota.defaults;../boards/s3_player1.private.defaults' \
+  -D "S3_OTA_IDENTITY_DIR=$RIG_IDENTITY" build
+```
+
+Supply the **existing** Wi-Fi and pairing overlay for this rig. On the first
+installation, identify the dongle's station MAC, back up its 4 MB flash and
+use the full build.ota flash set over USB. It installs the rollback-capable
+bootloader, partition table, factory application and initial OTA metadata.
+The table preserves the NVS and PHY offsets. Subsequent updates take only the
+application binary and alternate between two inactive-slot destinations.
+
+```sh
+# Read-only identity, running image, boot slot and confirmation state.
+python tools/ota.py --identity "$RIG_IDENTITY" update 192.168.1.243 d4:05:92:44:aa:94
+# Install on P1 and confirm the new boot. Use each player's own IP and MAC.
+python tools/ota.py --identity "$RIG_IDENTITY" update 192.168.1.243 d4:05:92:44:aa:94 build.ota/xbox_s3_dongle_ota.bin
+```
+
+The CLI connects directly to the dongle using mutual TLS and checks its MAC.
+It compares the new boot slot and ELF digest before confirming the trial.
+If the client exits, rerun the same command within two minutes to confirm.
+A trial left unconfirmed reboots and the bootloader falls back. The same image
+already running is skipped unless `--reinstall` is supplied.
+USB recovery and the original HTTP status page remain available.
+
+The dongle serves `GET /ota`, `POST /ota` and `POST /ota/confirm` on HTTPS
+port 443. Installation requires `X-S3-MAC` and an OTA application binary.
+Confirmation additionally requires `X-S3-Slot` and `X-S3-ELF`. HTTP 202 reports
+boot selection; the CLI's final confirmation establishes the new running image.
+Wrong MAC, slot, digest or pending trial conflicts return 409. Invalid images
+return 400, interrupted bodies return 408, and flash or boot-selection errors
+return 500. A client without a trusted certificate fails the TLS handshake.
+
+On 2026-12-11, physical P1 migrated from USB to the 0.2.4 factory image.
+An authenticated Wi-Fi upload then booted and confirmed a different 0.2.4
+build in ota_0. An intentionally unconfirmed ota_1 trial returned to ota_0
+after 130 seconds including reboot and rediscovery. P4 routing resumed.
+The dongle was connected to the PC during this test; Xbox-side controller
+removal and addition require a separate test on the console.
+
 ## Configure, build, flash
 
 Copy the root `.env.example` to ignored `.env` and enter the home Wi-Fi network.
@@ -174,4 +229,4 @@ observed ranges, method, results and limits. The four-player test checks per-boa
 independent expiry, global release and disconnect, with Xbox USB completions.
 It does not establish physical Xbox port assignment or numeric display values;
 check those in the console test app separately. Coordinated execution, rumble,
-OTA, and a proportional browser gamepad panel remain future work. Return to local P4 USB output by disabling `KVM_XBOX_S3_PLAYER1` and rebuilding.
+and a proportional browser gamepad panel remain future work. Return to local P4 USB output by disabling `KVM_XBOX_S3_PLAYER1` and rebuilding.

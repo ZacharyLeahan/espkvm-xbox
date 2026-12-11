@@ -7,6 +7,8 @@ bumps the patch).
 
 ## [Unreleased]
 
+- Add authenticated Wi-Fi firmware updates and trial-boot rollback for USB-migrated Xbox S3 dongles.
+
 - Show HDMI input Hz, actual SD recording FPS, longest saved-frame gap and audio loss in the console. Use direct H.264 input on the rev 3 Xbox RGB capture profile.
 - Show virtual unplug and reconnection on the web player strip, video overlay and LCD.
 - Add per-player USB detach, attach and timed unplug for Wi-Fi Xbox controllers. Requires updated P4 firmware and S3 dongle firmware 0.2.3.
