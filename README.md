@@ -51,7 +51,7 @@ OXOS's Modxo power control, serial boot checks and kernel netboot are not includ
 
 | Capability | For people and agents |
 | --- | --- |
-| **Control** | Emulate an original Xbox controller over USB; send bounded network input sequences with automatic release. Browser keys, touchscreen sticks, and a Bluetooth Xbox Series controller also work. |
+| **Control** | Emulate an original Xbox controller over USB. Send [analog stick tilts, diagonals and clicks](docs/AGENT-XBOX-TESTING.md#analog-stick-input) with automatic release. Browser keys, touchscreen sticks, and a Bluetooth Xbox Series controller also work. |
 | **See** | Capture 480p/720p HDMI, view over LAN/Tailscale, and grab screenshots as test evidence. An optional touchscreen provides local preview. |
 | **Hear** | Capture stereo HDMI audio for browser listening or bounded WAV recordings on a computer, giving agents sound evidence alongside images. |
 | **Record** | Save H.264 video with optional AAC stereo audio to microSD, then export MP4 with sound. GIF exports are silent. |

@@ -6,6 +6,46 @@ game repos. Keep the game's own build/deploy instructions authoritative for its
 code, and use this entrypoint for the physical test rig. The published tooling
 repo is [ZacharyLeahan/espkvm-xbox](https://github.com/ZacharyLeahan/espkvm-xbox).
 
+## Analog stick input
+
+**Both Xbox sticks support real tilt, including partial deflection.** For a
+resize control, aim or scroll action, check which stick the UI expects.
+From this checkout with Node 22+, substitute the current main KVM origin.
+Each of these commands sends live P1 input and releases it automatically.
+
+```sh
+node tools/xbox-button.mjs http://espkvm.local rs-up 150
+node tools/xbox-button.mjs http://espkvm.local ls-left 150
+```
+
+| Intent | Input |
+| --- | --- |
+| Full tilt for 100-400 ms | `ls-up`, `ls-down`, `ls-left`, `ls-right`, or the same with `rs-` |
+| Click a stick (L3/R3) | `ls` or `rs` |
+| D-pad | `up`, `down`, `left`, `right` |
+| Partial tilt, diagonal or both sticks | Scenario step with `sticks` |
+
+For example, dry-run a P1 half tilt up on the right stick for 200 ms:
+
+```sh
+node tools/run_xbox_scenario.mjs --scenario tools/scenarios/stick-tilt.json
+```
+
+This prints the plan without sending input. Use the [scenario execution
+instructions](XBOX-SCENARIOS.md) with that file for a live run. Set
+`lx/ly` for left and `rx/ry` for right, from -32768 to 32767. Positive X
+is right, positive Y is up. Omitted axes center. A step can combine inputs:
+
+```json
+{"name":"Hold A and tilt diagonally","buttons":["a"],"sticks":{"lx":16384,"ly":-16384},"hold_ms":200}
+```
+
+The [physical P1 sweep](S3-PLAYER1-VALIDATION.md) verified intermediate
+positions and circles on Xbox Controller Tool via S3. Check the actual UI
+before and after a short tilt. Keep `/stream` active for fresh MJPEG frames.
+For transient motion watch during the hold, since scenario screenshots are
+taken after release. Check focus, player routing and dead zones if nothing moves.
+
 ## Identify the deployed mixed-USB firmware
 
 The KVM web root returns an ETag with the firmware version and the first eight

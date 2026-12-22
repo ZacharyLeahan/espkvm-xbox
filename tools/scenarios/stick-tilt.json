@@ -1,0 +1,7 @@
+{
+  "name": "Right stick half tilt",
+  "start_state": "P1 on a screen where tilting the right stick up is safe and has a visible effect",
+  "steps": [
+    {"name": "Tilt up then center", "sticks": {"ry": 16384}, "hold_ms": 200, "wait_ms": 300, "screenshot": true}
+  ]
+}

@@ -60,7 +60,12 @@ Each step has a `name` and one or more of:
 - `buttons`: simultaneous named buttons, `player` (1..4, default 1), `hold_ms`
   (50..2000). Supported: up/down/left/right, start/back, ls/rs clicks,
   a/b/x/y/black/white, lt/rt. Pressure buttons/triggers use full pressure.
-  Reports refresh every 100 ms; release-all follows every hold.
+- `sticks`: one or more of `lx`, `ly`, `rx`, `ry` as integers from -32768 to
+  32767. Positive X is right and positive Y is up. Unspecified axes center.
+  Use alone or with buttons, with the same player and required hold_ms limits.
+  See the [half-tilt example](../tools/scenarios/stick-tilt.json).
+  XKD1 cannot assert axis positions, so stick steps reject `diagnostic: true`.
+  Both input types refresh every 100 ms and release all controls after each hold.
 - `wait_ms`: 0..120000, after releasing input.
 - `expect`: exact video status checks for `signal`, `width` and/or `height`.
   Checks happen once after the wait; choose a settling time for the scenario.

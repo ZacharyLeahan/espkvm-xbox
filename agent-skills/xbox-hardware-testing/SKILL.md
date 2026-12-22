@@ -1,6 +1,6 @@
 ---
 name: xbox-hardware-testing
-description: Use Zach's ESP-KVM rig when developing, debugging, or planning real-hardware validation for original Xbox games, nxdk homebrew, XBE programs, or multiplayer controller behavior across repositories. Locate the shared tooling and choose deterministic scenarios, capture evidence, and interpret diagnostic results. Excludes Xbox 360/One/Series development.
+description: Use Zach's ESP-KVM rig for original Xbox games, dashboard navigation, analog stick tilts, nxdk homebrew, XBE debugging and multiplayer hardware validation across repositories. Locate shared tools, choose scenarios, capture evidence and interpret diagnostic results. Excludes Xbox 360/One/Series development.
 ---
 
 # Original Xbox hardware testing
@@ -24,6 +24,14 @@ checkout. Resolve relative references against the actual source skill directory,
 not `~/.codex/skills`, `~/.agents/skills` or `~/.claude/skills` symlink locations.
 Read the current game's instructions for its build, assets, deployment and reset
 behavior. ESP-KVM firmware build instructions are not game build instructions.
+
+## Analog stick input
+
+Both sticks support proportional tilt. For a quick full P1 tilt use
+`node tools/xbox-button.mjs http://espkvm.local rs-up 150` from the KVM
+checkout with the current origin. For half tilt use `"sticks":{"ry":16384}`
+with `"hold_ms":200` in a scenario. Try the actual UI control before changing
+settings directly. See [directions, clicks and verification](../../docs/AGENT-XBOX-TESTING.md#analog-stick-input).
 
 ## Use the existing tools
 

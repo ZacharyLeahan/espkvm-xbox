@@ -7,6 +7,9 @@ bumps the patch).
 
 ## [Unreleased]
 
+- Add proportional left and right stick input to Xbox scenarios, including
+  diagonals and simultaneous button holds. See the [analog stick quick start](docs/AGENT-XBOX-TESTING.md#analog-stick-input).
+
 - Add authenticated Wi-Fi firmware updates and trial-boot rollback for USB-migrated Xbox S3 dongles.
 
 - Show HDMI input Hz, actual SD recording FPS, longest saved-frame gap and audio loss in the console. Use direct H.264 input on the rev 3 Xbox RGB capture profile.
