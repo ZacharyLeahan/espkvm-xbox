@@ -11,6 +11,8 @@ const [host, button, duration = '200'] = process.argv.slice(2);
 const ms = Number(duration);
 if (!host || !(button in keys) || !Number.isInteger(ms) || ms < 100 || ms > 400) {
   console.error('Usage: node tools/xbox-button.mjs http://esp.local BUTTON [100..400 ms]');
+  console.error('Full stick tilt: ls-up or rs-up (also down/left/right). Click: ls or rs.');
+  console.error('Partial tilt: node tools/run_xbox_scenario.mjs --scenario tools/scenarios/stick-tilt.json (dry run)');
   console.error('Buttons:', Object.keys(keys).join(', '));
   process.exit(1);
 }

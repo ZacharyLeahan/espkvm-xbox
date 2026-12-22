@@ -9,6 +9,7 @@ import {decodeDiagnostic, diagnosticChecks} from './xbox_diagnostic.mjs';
 
 const digital = ['up', 'down', 'left', 'right', 'start', 'back', 'ls', 'rs'];
 const analog = ['a', 'b', 'x', 'y', 'black', 'white', 'lt', 'rt'];
+const axes = ['lx', 'ly', 'rx', 'ry'];
 const fields = ['signal', 'width', 'height', 'interlaced', 'inputHz', 'fps',
   'modeChanges', 'viewers', 'codec', 'frames', 'frameAgeMs'];
 function integer(n, min, max) { return Number.isInteger(n) && n >= min && n <= max; }
@@ -22,14 +23,23 @@ export function validate(plan) {
       typeof plan.start_state !== 'string' || !plan.start_state.trim() ||
       !Array.isArray(plan.steps) || !integer(plan.steps.length, 1, 200)) throw new Error('Scenario needs name, start_state and 1..200 steps');
   for (const step of plan.steps) {
-    keys(step, ['name', 'buttons', 'player', 'hold_ms', 'wait_ms', 'expect', 'screenshot', 'diagnostic']);
+    keys(step, ['name', 'buttons', 'sticks', 'player', 'hold_ms', 'wait_ms', 'expect', 'screenshot', 'diagnostic']);
     if (typeof step.name !== 'string' || !step.name.trim()) throw new Error('Each step needs a name');
+    if (step.sticks !== undefined) {
+      keys(step.sticks, axes);
+      if (!Object.keys(step.sticks).length || Object.values(step.sticks).some(v => !integer(v, -32768, 32767)))
+        throw new Error('sticks requires signed 16-bit lx, ly, rx or ry values');
+      // XKD1 records button transitions and cannot prove a specific tilt.
+      if (step.diagnostic) throw new Error('XKD1 cannot assert stick positions');
+    }
     if (step.buttons !== undefined) {
       if (!Array.isArray(step.buttons) || !integer(step.buttons.length, 1, 16) ||
           new Set(step.buttons).size !== step.buttons.length ||
-          step.buttons.some(b => ![...digital, ...analog].includes(b)) ||
-          !integer(step.hold_ms, 50, 2000) || !integer(step.player ?? 1, 1, 4)) throw new Error('Invalid buttons/player/hold_ms');
-    } else if (step.hold_ms !== undefined || step.player !== undefined) throw new Error('hold_ms/player require buttons');
+          step.buttons.some(b => ![...digital, ...analog].includes(b))) throw new Error('Invalid buttons');
+    }
+    if (step.buttons || step.sticks) {
+      if (!integer(step.hold_ms, 50, 2000) || !integer(step.player ?? 1, 1, 4)) throw new Error('Invalid player/hold_ms');
+    } else if (step.hold_ms !== undefined || step.player !== undefined) throw new Error('hold_ms/player require buttons or sticks');
     if (step.wait_ms !== undefined && !integer(step.wait_ms, 0, 120000)) throw new Error('Invalid wait_ms');
     if (step.screenshot !== undefined && typeof step.screenshot !== 'boolean') throw new Error('Invalid screenshot');
     if (step.diagnostic !== undefined && step.diagnostic !== true) throw new Error('diagnostic must be true when specified');
@@ -38,16 +48,18 @@ export function validate(plan) {
       if (!Object.keys(step.expect).length || Object.entries(step.expect).some(([k, v]) =>
         k === 'signal' ? typeof v !== 'boolean' : !integer(v, 1, 8192))) throw new Error('Invalid expected video fields');
     }
-    if (!step.buttons && step.wait_ms === undefined && !step.expect && !step.screenshot && !step.diagnostic) throw new Error('Empty step');
+    if (!step.buttons && !step.sticks && step.wait_ms === undefined && !step.expect && !step.screenshot && !step.diagnostic) throw new Error('Empty step');
   }
   return plan;
 }
-export function report(buttons) {
+export function report(buttons = [], sticks = {}) {
   const r = new Uint8Array(20); r[1] = 20;
   for (const b of buttons) {
     if (digital.includes(b)) r[2] |= 1 << digital.indexOf(b);
     else r[4 + analog.indexOf(b)] = 255;
   }
+  const view = new DataView(r.buffer);
+  axes.forEach((axis, i) => view.setInt16(12 + 2 * i, sticks[axis] ?? 0, true));
   return r;
 }
 
@@ -165,8 +177,8 @@ export async function run({origin, plan, output, runs = 1, timeoutMs = 120000,
             throw new Error('Diagnostic baseline is stale, wrong, non-neutral or missing target player; no input sent');
           }
         }
-        if (step.buttons) {
-          const packet = new Uint8Array([8, step.player ?? 1, ...report(step.buttons)]);
+        if (step.buttons || step.sticks) {
+          const packet = new Uint8Array([8, step.player ?? 1, ...report(step.buttons, step.sticks)]);
           send(packet);
           refresh = setInterval(() => { if (!signal.aborted && owned && ws.readyState === WebSocket.OPEN) ws.send(packet); }, 100);
           try { await sleep(step.hold_ms, undefined, {signal}); }

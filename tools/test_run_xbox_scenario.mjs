@@ -10,11 +10,16 @@ import {validate, report, run} from './run_xbox_scenario.mjs';
 const require = createRequire(new URL('../web/package.json', import.meta.url));
 const {WebSocketServer} = require('ws');
 const base = {name: 'fixture', start_state: 'mock controller screen', steps: [
-  {name: 'input', buttons: ['a', 'lt', 'rt', 'start'], hold_ms: 150},
+  {name: 'input', buttons: ['a', 'lt', 'rt', 'start'], sticks: {lx: -8192, ry: 16384}, hold_ms: 150},
+  {name: 'tilt', player: 2, sticks: {rx: -16384}, hold_ms: 50},
   {name: 'evidence', expect: {signal: true, width: 720}, screenshot: true},
 ]};
 validate(base);
+for (const sticks of [{}, null, [], {x: 1}, {lx: -32769}, {ry: 32768}, {ly: 1.5}, {rx: '1'}])
+  assert.throws(() => validate({...base, steps: [{name: 'bad', sticks, hold_ms: 100}]}));
 for (const step of [
+  {name: 'bad', sticks: {lx: 1}},
+  {name: 'bad', sticks: {lx: 1}, hold_ms: 100, diagnostic: true},
   {name: 'bad', buttons: ['power'], hold_ms: 100},
   {name: 'bad', buttons: ['a'], hold_ms: 9000},
   {name: 'bad', buttons: ['a'], player: 5, hold_ms: 100},
@@ -22,6 +27,8 @@ for (const step of [
   {name: 'bad', executable: 'arbitrary command'},
 ]) assert.throws(() => validate({...base, steps: [step]}));
 assert.equal(report(['start'])[2], 16);
+assert.deepEqual([...report([], {lx: -32768, ly: 32767, rx: -1, ry: 1}).slice(12)],
+  [0, 128, 255, 127, 255, 255, 1, 0]);
 assert.equal(report(['a'])[4], 255);
 assert.deepEqual([...report(['lt', 'rt']).slice(10, 12)], [255, 255]);
 
@@ -55,6 +62,9 @@ try {
       const events = (await readFile(join(output, 'events.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
       assert.equal(result.outcome, mode === 'complete' ? 'INCONCLUSIVE' : mode === 'mismatch' ? 'FAILED_CHECK' : 'NEEDS_RECOVERY');
       if (mode === 'complete') {
+        const inputs = packets.filter(p => p[0] === 8);
+        assert.ok(inputs.some(p => p[1] === 1 && p[6] === 255 && p[15] === 224 && p[21] === 64));
+        assert.ok(inputs.some(p => p[1] === 2 && p[6] === 0 && p[19] === 192 && p[21] === 0));
         assert.equal(result.results.length, 2);
         assert.equal(events.filter(e => e.event === 'screenshot').length, 2);
         assert.ok(events.some(e => e.event === 'video' && e.video.frameAgeMs === 7));

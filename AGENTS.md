@@ -3,6 +3,16 @@
 Guidance for AI coding agents (and new contributors) working in this repo. Keep
 it accurate; update it when the build, layout, or conventions change.
 
+## Xbox analog sticks are supported
+
+For UI resizing, scrolling, aiming or movement, try a stick tilt before
+editing settings or declaring an input impossible. From this repo (Node 22+),
+`node tools/xbox-button.mjs http://espkvm.local rs-up 150` sends a full P1
+right-stick tilt and releases it. Use the actual KVM origin. For partial
+tilts or diagonals use `sticks` in the scenario runner. See the
+[analog stick quick start](docs/AGENT-XBOX-TESTING.md#analog-stick-input)
+for both sticks, clicks, dry run and hardware evidence. Verify the target UI.
+
 ## What this is
 
 ESP-KVM is an IP-KVM firmware for the **ESP32-P4** with a **TC358743** HDMI-to-CSI
