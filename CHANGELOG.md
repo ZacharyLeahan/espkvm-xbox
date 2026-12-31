@@ -7,6 +7,9 @@ bumps the patch).
 
 ## [Unreleased]
 
+- Add a [Windows companion](docs/WINDOWS-COMPANION.md) for direct Wi-Fi
+  input to four Xbox S3 receivers and Cam Link screenshots and video.
+
 - Add proportional left and right stick input to Xbox scenarios, including
   diagonals and simultaneous button holds. See the [analog stick quick start](docs/AGENT-XBOX-TESTING.md#analog-stick-input).
 

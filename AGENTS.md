@@ -197,6 +197,10 @@ docs/             HARDWARE-NOTES.md (measured facts), PORTING.md
 
 ## Xbox scenario and diagnostic tools
 
+For Windows without the P4, see [Cam Link and direct S3 input](docs/WINDOWS-COMPANION.md).
+Run `.\xbox.cmd status` for read-only discovery. The companion can use a
+local socket order after adapters move. Keep the P4 pairing profile intact.
+
 For agents developing games in this or another repository, start with
 [docs/AGENT-XBOX-TESTING.md](docs/AGENT-XBOX-TESTING.md). Use the existing scenario
 runner for reviewed repeatable inputs/evidence, and the standalone diagnostic
