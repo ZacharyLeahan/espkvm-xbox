@@ -6,6 +6,9 @@ game repos. Keep the game's own build/deploy instructions authoritative for its
 code, and use this entrypoint for the physical test rig. The published tooling
 repo is [ZacharyLeahan/espkvm-xbox](https://github.com/ZacharyLeahan/espkvm-xbox).
 
+For the P4-free Windows rig use the [Windows companion](WINDOWS-COMPANION.md)
+for direct S3 controls and Cam Link capture. The KVM URLs below require the P4.
+
 ## Analog stick input
 
 **Both Xbox sticks support real tilt, including partial deflection.** For a
